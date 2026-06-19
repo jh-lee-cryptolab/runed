@@ -1,0 +1,33 @@
+name: Notify rune (pin bump)
+
+# When a runed release is published, tell rune to open a PR bumping
+# runed_version in .release-pins.yaml. prerelease publishes are included.
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/create-github-app-token@v2
+        id: app-token
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          owner: CryptoLabInc
+          repositories: rune          # token scoped to rune only
+
+      - name: Dispatch component-released to rune
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          gh api repos/CryptoLabInc/rune/dispatches --method POST --input - <<EOF
+          { "event_type": "component-released",
+            "client_payload": { "component": "runed", "version": "${TAG}" } }
+          EOF
